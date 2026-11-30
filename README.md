@@ -9,7 +9,14 @@
 > - **Answer shapes:** short keyword answers (bold line + up to 3 bullets) shaped by question type: STAR for behavioural, HR, system design, code + complexity, technical.
 > - **Facts from Wikipedia:** factual and technical questions get a quick (≤0.9 s) Wikipedia lookup; questions about the user never do.
 >
-> Setup: `cd app && npm install && node node_modules/electron/install.js && npm run fetch:asr`, then in Meetingly's tray menu choose *Use your own API key… → Ollama* and pick a model, and run `npm run dev` (`MEETINGLY_AUTOSTART=listen` starts listening at once). Env switches: `MEETINGLY_PHONE=off`, `MEETINGLY_PHONE_PORT`, `MEETINGLY_WEB=off`.
+> **Install in one step** (downloads the code, installs everything including Ollama and a model that fits your computer, configures it and starts the app; run again to update):
+>
+> - macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/SutirthaBoss/meetingly-ai/main/install.sh | bash`
+> - Windows (cmd): `curl -fsSLo install.bat https://raw.githubusercontent.com/SutirthaBoss/meetingly-ai/main/install.bat && install.bat`
+>
+> **Or download the app** for Windows or macOS from [Releases](https://github.com/SutirthaBoss/meetingly-ai/releases/latest), install [Ollama](https://ollama.com/download) with a model (`ollama pull gpt-oss:20b`), and choose *Use your own API key… → Ollama* in the tray menu.
+>
+> Options: `MEETINGLY_LISTEN=1` (start listening at once), `MEETINGLY_MODEL`, `MEETINGLY_DIR`, `MEETINGLY_NO_START=1`; app switches `MEETINGLY_PHONE=off`, `MEETINGLY_PHONE_PORT`, `MEETINGLY_WEB=off`.
 
 <div align="center">
 

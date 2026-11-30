@@ -1,0 +1,70 @@
+name: Install scripts
+
+# Runs install.bat on a clean Windows machine and install.sh on a clean Mac, unattended, with a small model,
+# then opens every window of the installed app headless (scripts/smoke.mjs). Runs when the scripts change,
+# or from Actions → Install scripts → Run workflow.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - install.sh
+      - install.bat
+      - app/scripts/configure-local.mjs
+      - app/scripts/fetch-asr-native.mjs
+      - .github/workflows/install-test.yml
+
+jobs:
+  windows:
+    name: install.bat (Windows)
+    runs-on: windows-latest
+    env:
+      MEETINGLY_YES: "1"
+      MEETINGLY_NO_START: "1"
+      MEETINGLY_MODEL: qwen2.5:0.5b
+      MEETINGLY_REPO: ${{ github.server_url }}/${{ github.repository }}.git
+      MEETINGLY_DIR: ${{ github.workspace }}\meetingly-ai
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Ollama (the script's winget step needs a desktop session)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
+          Start-Process -Wait -FilePath .\OllamaSetup.exe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES"
+          "$env:LOCALAPPDATA\Programs\Ollama" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Run install.bat
+        shell: cmd
+        run: call install.bat
+      - name: Settings written
+        shell: pwsh
+        run: Get-Content "$env:APPDATA\Meetingly Local\settings.json"
+      - name: Open every window headless
+        shell: bash
+        working-directory: meetingly-ai/app
+        run: node scripts/smoke.mjs
+
+  macos:
+    name: install.sh (macOS)
+    runs-on: macos-14
+    env:
+      MEETINGLY_YES: "1"
+      MEETINGLY_NO_START: "1"
+      MEETINGLY_MODEL: qwen2.5:0.5b
+      MEETINGLY_REPO: ${{ github.server_url }}/${{ github.repository }}.git
+      MEETINGLY_DIR: ${{ github.workspace }}/meetingly-ai
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Run install.sh (installs Ollama with Homebrew)
+        run: bash install.sh
+      - name: Settings written
+        run: cat "$HOME/Library/Application Support/Meetingly Local/settings.json"
+      - name: Open every window headless
+        working-directory: meetingly-ai/app
+        run: node scripts/smoke.mjs

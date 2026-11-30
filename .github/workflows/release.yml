@@ -1,0 +1,114 @@
+name: Release
+
+# Push a version tag (git tag v1.4.0 && git push origin v1.4.0) to build the Windows and macOS apps and publish
+# them as a GitHub release. Installed apps update themselves from the latest release (electron/updater.ts).
+# Builds are not signed with paid certificates: Windows SmartScreen and macOS Gatekeeper ask once (see the notes).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build and publish, e.g. v1.4.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (installer + portable)
+            os: windows-latest
+            artifact: windows
+            package: npx electron-builder --win nsis portable --x64 --publish never
+          - name: macOS (Apple Silicon + Intel)
+            os: macos-14
+            artifact: macos
+            package: npx electron-builder --mac dmg zip --arm64 --x64 --publish never -c.mac.identity=-
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run fetch:asr
+      - run: npm run build
+      - name: Package
+        run: ${{ matrix.package }}
+      - run: ls -la release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            app/release/*.exe
+            app/release/*.dmg
+            app/release/*.zip
+            app/release/*.blockmap
+            app/release/latest.yml
+            app/release/latest-mac.yml
+
+  publish:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -la dist
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          cat > notes.md <<EOF
+          **Meetingly Local ${VERSION}**: a local, hands-free AI meeting and interview assistant (fork of [iskandaryv/meetingly-ai](https://github.com/iskandaryv/meetingly-ai)). Answers come from a local Ollama model; no account, nothing leaves your computer.
+
+          ### Download
+          | | |
+          |---|---|
+          | Windows installer | \`Meetingly-Local-Setup-${VERSION}.exe\` |
+          | Windows portable | \`Meetingly-Local-${VERSION}-portable.exe\` |
+          | macOS Apple Silicon | \`Meetingly-Local-${VERSION}-arm64.dmg\` |
+          | macOS Intel | \`Meetingly-Local-${VERSION}-x64.dmg\` |
+
+          ### After installing
+          1. Install [Ollama](https://ollama.com/download) and download a model: \`ollama pull gpt-oss:20b\` (24 GB+ memory) or \`ollama pull qwen3:4b-instruct\`.
+          2. In Meetingly Local's tray/menu bar icon choose **Use your own API key… → Ollama** and pick the model.
+          3. Press **Listen** (Ctrl/Cmd+L). Tray icon → **Show answers on phone (QR)…** pairs your phone.
+
+          Or set up everything from the terminal with \`install.sh\` (macOS/Linux) or \`install.bat\` (Windows) from the repository.
+
+          ### First launch
+          The apps are not signed with paid certificates. **Windows:** SmartScreen → *More info* → *Run anyway*. **macOS:** System Settings → Privacy & Security → *Open Anyway*; keep the app in Applications so it can update itself.
+          EOF
+          sed -i 's/^          //' notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file notes.md --latest -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* --title "Meetingly Local ${VERSION}" --notes-file notes.md --latest -R "$GITHUB_REPOSITORY"
+          fi
