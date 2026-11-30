@@ -49,7 +49,7 @@ jobs:
 
   macos:
     name: install.sh (macOS)
-    runs-on: macos-14
+    runs-on: macos-latest
     env:
       MEETINGLY_YES: "1"
       MEETINGLY_NO_START: "1"

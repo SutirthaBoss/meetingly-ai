@@ -28,7 +28,7 @@ jobs:
             artifact: windows
             package: npx electron-builder --win nsis portable --x64 --publish never
           - name: macOS (Apple Silicon + Intel)
-            os: macos-14
+            os: macos-latest
             artifact: macos
             package: npx electron-builder --mac dmg zip --arm64 --x64 --publish never -c.mac.identity=-
     runs-on: ${{ matrix.os }}
