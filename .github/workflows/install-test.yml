@@ -32,12 +32,17 @@ jobs:
           node-version: 24
       - name: Install Ollama (the script's winget step needs a desktop session)
         shell: pwsh
+        timeout-minutes: 15
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
-          Start-Process -Wait -FilePath .\OllamaSetup.exe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES"
+          # Wait for the installer itself only: -Wait would also wait for the Ollama app it launches, which never exits.
+          $p = Start-Process -PassThru -FilePath .\OllamaSetup.exe -ArgumentList "/VERYSILENT","/NORESTART","/SUPPRESSMSGBOXES"
+          if (-not $p.WaitForExit(600000)) { throw "Ollama installer did not finish in 10 minutes" }
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\Ollama" | Select-Object -First 5
           "$env:LOCALAPPDATA\Programs\Ollama" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Run install.bat
         shell: cmd
+        timeout-minutes: 30
         run: call install.bat
       - name: Settings written
         shell: pwsh
