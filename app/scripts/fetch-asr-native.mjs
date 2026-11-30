@@ -14,7 +14,17 @@ const TARGETS = {
   "linux-x64": "linux-x86_64-cpu-vulkan"
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-for (const [dir, asset] of Object.entries(TARGETS)) {
+// --this-platform: only this computer's engine (install scripts); default: every platform (release builds).
+let targets = Object.entries(TARGETS)
+if (process.argv.includes("--this-platform")) {
+  const here = `${{ win32: "win", darwin: "mac", linux: "linux" }[process.platform] ?? process.platform}-${process.arch}`
+  targets = targets.filter(([dir]) => dir === here)
+  if (targets.length === 0) {
+    console.error(`No on-device speech engine is published for ${here}. Supported: ${Object.keys(TARGETS).join(", ")}`)
+    process.exit(1)
+  }
+}
+for (const [dir, asset] of targets) {
   const dest = path.join(root, "vendor", "transcribe", dir)
   if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
     console.log(`${dir}: present`)

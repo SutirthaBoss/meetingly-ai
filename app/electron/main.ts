@@ -46,6 +46,10 @@ function bootstrap(): void {
 
 
   const userData = app.getPath("userData")
+  // This fork is "Meetingly Local" with its own data folder. On first start it carries over the settings and phone
+  // pairing from a "Meetingly" folder on this computer, and reuses its downloaded speech models (about 1 GB).
+  const legacyData = path.join(app.getPath("appData"), "Meetingly")
+  if (!process.env.IGPT_SMOKE && legacyData !== userData) carryOverLegacyData(legacyData, userData)
   const logger = new Logger(path.join(userData, "logs", "meetingly.log"), (process.env.IGPT_LOG_LEVEL as LogLevel) || "info")
   captureConsole(logger)
   logger.info("app", "starting", { version: app.getVersion(), platform: process.platform, electron: process.versions.electron, packaged: app.isPackaged })
@@ -61,7 +65,10 @@ function bootstrap(): void {
   const llm = new Llm(settings, undefined, box)
   const meetings = new MeetingStore(path.join(userData, "meetings.json"))
   const reports = new ReportGenerator({ llm, meetings, settings })
-  const modelDir = process.env.MEETINGLY_MODEL_DIR || path.join(userData, "models")
+  const legacyModels = path.join(legacyData, "models")
+  const modelDir =
+    process.env.MEETINGLY_MODEL_DIR ||
+    (!fs.existsSync(path.join(userData, "models")) && fs.existsSync(legacyModels) && !process.env.IGPT_SMOKE ? legacyModels : path.join(userData, "models"))
   const asrModel = new AsrModel(modelDir)
   // The second pass: a more accurate model writes each finished utterance again (refine.ts).
   const refineModels = new RefineModels(modelDir)
@@ -266,6 +273,20 @@ function bootstrap(): void {
     if (process.env.IGPT_SMOKE) session.cancel()
     else void session.finish()
   })
+}
+
+/** Copies settings.json and the phone pairing secret from the original app's folder, once, when this one has none. */
+function carryOverLegacyData(from: string, to: string): void {
+  try {
+    if (fs.existsSync(path.join(to, "settings.json")) || !fs.existsSync(path.join(from, "settings.json"))) return
+    fs.mkdirSync(to, { recursive: true })
+    for (const name of ["settings.json", "phone-token"]) {
+      const src = path.join(from, name)
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(to, name))
+    }
+  } catch (err) {
+    console.warn("[app] could not carry over settings:", (err as Error).message)
+  }
 }
 
 /** Everything already written with console.* lands in the log file too. */

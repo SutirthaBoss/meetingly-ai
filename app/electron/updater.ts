@@ -4,7 +4,8 @@ import type { UpdateState } from "../shared/types"
 import type { Logger } from "./services/logger"
 import { MacUpdater, type MacUpdate } from "./mac-updater"
 
-const FEED_URL = "https://meetinglyai.com/download"
+// This fork updates from its own GitHub releases, never from the original app's site.
+const FEED_URL = "https://github.com/SutirthaBoss/meetingly-ai/releases/latest/download"
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 /** An update ready this soon after launch installs right away: the app restarts on the new version. */
 const LAUNCH_WINDOW_MS = 10 * 60 * 1000
@@ -19,7 +20,7 @@ interface Deps {
 }
 
 /**
- * Updates install themselves from https://meetinglyai.com/download/, on every platform:
+ * Updates install themselves from this fork's latest GitHub release, on every platform:
  * - at launch the app checks; an update found (or already downloaded) then installs right away and the
  *   app comes back on the new version within seconds, before a meeting starts;
  * - while running it checks every few hours and downloads in the background; that update installs when

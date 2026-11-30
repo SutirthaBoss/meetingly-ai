@@ -1,14 +1,14 @@
 {
   "name": "meetingly",
-  "productName": "Meetingly",
-  "version": "1.3.1",
-  "description": "Desktop AI meeting assistant: live transcription, hands-free answers, screenshot analysis and meeting reports.",
+  "productName": "Meetingly Local",
+  "version": "1.4.0",
+  "description": "Local, hands-free AI meeting and interview assistant (fork of Meetingly): Ollama answers, live phone view, whole-interview memory.",
   "main": "dist-electron/main.js",
   "private": true,
   "license": "Apache-2.0",
   "author": "Meetingly <support@aiprimetech.io>",
-  "homepage": "https://meetinglyai.com",
-  "repository": "github:iskandaryv/meetingly-ai",
+  "homepage": "https://github.com/SutirthaBoss/meetingly-ai",
+  "repository": "github:SutirthaBoss/meetingly-ai",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -24,8 +24,8 @@
     "smoke:asr": "node scripts/smoke.mjs asr"
   },
   "build": {
-    "appId": "com.aiprimetech.meetingly",
-    "productName": "Meetingly",
+    "appId": "io.github.sutirthaboss.meetinglylocal",
+    "productName": "Meetingly Local",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -63,8 +63,9 @@
       "installerSidebar": "build/installerSidebar.bmp",
       "uninstallerSidebar": "build/uninstallerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp",
-      "shortcutName": "Meetingly",
-      "uninstallDisplayName": "Meetingly"
+      "shortcutName": "Meetingly Local",
+      "uninstallDisplayName": "Meetingly Local",
+      "artifactName": "Meetingly-Local-Setup-${version}.${ext}"
     },
     "mac": {
       "category": "public.app-category.productivity",
@@ -73,14 +74,14 @@
         "zip"
       ],
       "icon": "build/icon-1024.png",
-      "artifactName": "Meetingly-${version}-${arch}.${ext}",
+      "artifactName": "Meetingly-Local-${version}-${arch}.${ext}",
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Meetingly transcribes your meetings from the microphone.",
-        "NSAudioCaptureUsageDescription": "Meetingly can transcribe the other side of the call from system audio.",
-        "NSScreenCaptureUsageDescription": "Meetingly can analyze what is on your screen when you ask it to.",
+        "NSMicrophoneUsageDescription": "Meetingly Local transcribes your meetings from the microphone.",
+        "NSAudioCaptureUsageDescription": "Meetingly Local can transcribe the other side of the call from system audio.",
+        "NSScreenCaptureUsageDescription": "Meetingly Local can analyze what is on your screen when you ask it to.",
         "LSUIElement": true
       },
       "extraResources": [
@@ -96,7 +97,7 @@
         "deb"
       ],
       "icon": "build/icon-1024.png",
-      "artifactName": "Meetingly-${version}-${arch}.${ext}",
+      "artifactName": "Meetingly-Local-${version}-${arch}.${ext}",
       "category": "Office",
       "maintainer": "Meetingly <support@aiprimetech.io>",
       "extraResources": [
@@ -109,12 +110,15 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://meetinglyai.com/download"
+        "url": "https://github.com/SutirthaBoss/meetingly-ai/releases/latest/download"
       }
     ],
     "asarUnpack": [
       "node_modules/koffi/**"
-    ]
+    ],
+    "portable": {
+      "artifactName": "Meetingly-Local-${version}-portable.${ext}"
+    }
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
