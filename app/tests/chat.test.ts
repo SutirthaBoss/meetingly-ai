@@ -38,12 +38,24 @@ describe("buildMessages", () => {
     expect(out[2].content).toBe("[Heard in the meeting] what is kafka")
   })
 
-  it("keeps only the most recent history and the tail of a long transcript", () => {
-    const history = Array.from({ length: 30 }, (_, i) => msg(i % 2 ? "assistant" : "user", `m${i}`))
-    const out = buildMessages({ system: "S", transcript: "x".repeat(10000), history })
-    expect(out.filter((m) => m.role !== "system")).toHaveLength(12)
-    expect(out.at(-1)?.content).toBe("m29")
-    expect(out[1].content.length).toBeLessThan(4200)
+  it("keeps the recent history and the tail of a very long transcript, cut in steps", () => {
+    const history = Array.from({ length: 45 }, (_, i) => msg(i % 2 ? "assistant" : "user", `m${i}`))
+    const out = buildMessages({ system: "S", transcript: "x".repeat(100000), history })
+    // 45 turns, a window of 30 moving in steps of 10: the oldest 20 are left out.
+    expect(out.filter((m) => m.role !== "system")).toHaveLength(25)
+    expect(out.at(-1)?.content).toBe("m44")
+    expect(out[1].content.length).toBeLessThan(62000)
+    // One more turn does not move the start: the prompt stays reusable.
+    const next = buildMessages({ system: "S", transcript: "x".repeat(100000), history: [...history, msg("user", "m45")] })
+    expect(next.slice(0, out.length)).toEqual(out)
+  })
+  it("keeps the transcript's start fixed as it grows", async () => {
+    const { steppedTail } = await import("../electron/services/chat")
+    const long = Array.from({ length: 3000 }, (_, i) => `line ${i}`).join("\n")
+    const a = steppedTail(long, 20000, 5000)
+    const b = steppedTail(long + "\nline 3000\nline 3001", 20000, 5000)
+    expect(b.startsWith(a.slice(0, 100))).toBe(true)
+    expect(a.length).toBeLessThanOrEqual(20000)
   })
 })
 
@@ -54,7 +66,7 @@ describe("composeSystemPrompt", () => {
     expect(out).toContain("Background about the user")
     expect(out).toContain("I am a data engineer at Acme.")
     expect(out).toContain(ANSWER_FORMAT)
-    expect(out).toContain("Stop after the catch points.")
+    expect(out).toContain("Stop after the bullets.")
     expect(out.endsWith("Respond in English.")).toBe(true)
   })
 
@@ -131,17 +143,25 @@ describe("ChatService priorities", () => {
     expect(kinds).toEqual(["screenshot"])
   })
 
-  it("never auto-answers the user's own microphone", async () => {
-    const { ChatService } = await import("../electron/services/chat")
+  it("answers only clear questions from the microphone, and an echo once", async () => {
+    const { ChatService, looksLikeQuestion } = await import("../electron/services/chat")
     let calls = 0
     const chat = new ChatService({
-      settings: { get: () => ({ autoAnswer: "always", answerLength: "auto" }) } as never,
-      llm: { chat: async () => { calls++; return { text: "x" } } } as never,
+      settings: { get: () => ({ autoAnswer: "always", answerLength: "auto" }), activePrompt: () => DEFAULT_PROMPT } as never,
+      llm: { chat: async () => { calls++; return { text: "x" } }, languageInstruction: () => "" } as never,
       session: { transcriptText: () => "" } as never,
       capture: async () => ({}) as never
     })
-    await chat.autoAnswer({ text: "What is Kafka, I would say it is a log", speaker: null, channel: "you", timestamp: Date.now() })
+    await chat.autoAnswer({ text: "I think it went pretty well overall", speaker: null, channel: "you", timestamp: Date.now() })
     expect(calls).toBe(0)
+    await chat.autoAnswer({ text: "What is resource sharing?", speaker: null, channel: "you", timestamp: Date.now() })
+    expect(calls).toBe(1)
+    // The same question heard on the other channel moments later (speakers): not answered again.
+    await chat.autoAnswer({ text: "what is resource sharing", speaker: null, channel: "them", timestamp: Date.now() })
+    expect(calls).toBe(1)
+    expect(looksLikeQuestion("We use Kafka a lot. How would you scale it")).toBe(true)
+    expect(looksLikeQuestion("Tell me about yourself")).toBe(true)
+    expect(looksLikeQuestion("Thanks, that makes sense.")).toBe(false)
   })
   it("asks nothing when the plan has no auto-answer (Free)", async () => {
     const { ChatService } = await import("../electron/services/chat")
@@ -160,5 +180,27 @@ describe("ChatService priorities", () => {
     allowed = true
     await chat.autoAnswer(heard)
     expect(calls).toBe(1)
+  })
+})
+
+describe("classifyQuestion", () => {
+  it("picks the answer shape from the question's words", async () => {
+    const { classifyQuestion } = await import("../electron/services/chat")
+    const cases: [string, string][] = [
+      ["Tell me about a time you disagreed with your manager.", "behavioral"],
+      ["What's your biggest weakness?", "behavioral"],
+      ["Why do you want to leave your current job?", "behavioral"],
+      ["What are your salary expectations?", "hr"],
+      ["What's your notice period?", "hr"],
+      ["Are you open to relocation?", "hr"],
+      ["Write a function to reverse a linked list.", "coding"],
+      ["What's the time complexity of your solution?", "coding"],
+      ["Design a URL shortener for 100 million users a day.", "design"],
+      ["How would you scale a chat service?", "design"],
+      ["What's the difference between optimistic and pessimistic locking?", "technical"],
+      ["How does Kafka guarantee ordering?", "technical"],
+      ["Can you hear me okay?", "simple"]
+    ]
+    for (const [q, kind] of cases) expect([q, classifyQuestion(q)]).toEqual([q, kind])
   })
 })

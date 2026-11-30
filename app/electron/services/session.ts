@@ -70,6 +70,12 @@ export class RecordingSession extends EventEmitter {
   /** Finished segments not yet closed into an utterance, per speaker channel. */
   private pending = new Map<string, TranscriptSegment[]>()
   private lastUtterance: Utterance | null = null
+  /**
+   * On-device: the other side's utterance as the live model wrote it, so hands-free answering starts the moment they
+   * stop talking instead of after the second pass rewrites it ("early-utterance").
+   */
+  private earlyPending = new Map<string, { text: string[]; since: number }>()
+  private earlyAnswers = false
   /** The meeting language and engine the current transcription engine was opened with (see syncEngine). */
   private engineKey = ""
   /** True while a transcription engine is starting. */
@@ -251,6 +257,9 @@ export class RecordingSession extends EventEmitter {
     this.opening = true
 
     socket.on("transcript", (event: TranscriptEvent) => this.onTranscript(event))
+    this.earlyAnswers = local && !this.deps.createSocket
+    this.earlyPending.clear()
+    if (this.earlyAnswers) socket.on("live-final", (final: { channel: number; text: string; speechFinal: boolean }) => this.onLiveFinal(final))
     socket.on("error", (err: Error) => console.warn(local ? "[asr]" : "[deepgram]", err.message))
     socket.on("progress", (percent: number) => {
       this.notice = t("Downloading the speech model, {percent}%. This happens once.", { percent })
@@ -312,6 +321,19 @@ export class RecordingSession extends EventEmitter {
     if (event.speechFinal || Date.now() - pending[0].timestamp > UTTERANCE_MAX_MS) this.closeUtterance(key)
   }
 
+  private onLiveFinal(final: { channel: number; text: string; speechFinal: boolean }): void {
+    const channel = final.channel === 0 ? "you" : "them"
+    if (!final.text.trim()) return
+    const pending = this.earlyPending.get(channel) ?? { text: [], since: Date.now() }
+    pending.text.push(final.text.trim())
+    this.earlyPending.set(channel, pending)
+    if (!final.speechFinal && Date.now() - pending.since < UTTERANCE_MAX_MS) return
+    this.earlyPending.delete(channel)
+    const utterance: Utterance = { text: pending.text.join(" "), speaker: null, channel, timestamp: Date.now() }
+    this.lastUtterance = utterance
+    this.emit("early-utterance", utterance)
+  }
+
   private closeUtterance(key: string): void {
     const pending = this.pending.get(key)
     if (!pending || pending.length === 0) return
@@ -319,7 +341,8 @@ export class RecordingSession extends EventEmitter {
       text: pending.map((s) => s.text).join(" "),
       speaker: pending[pending.length - 1].speaker,
       channel: pending[pending.length - 1].channel ?? null,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      autoHandled: this.earlyAnswers && pending[pending.length - 1].channel != null
     }
     this.pending.delete(key)
     this.lastUtterance = utterance

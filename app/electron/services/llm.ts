@@ -100,6 +100,17 @@ ${key}`
     }
   }
 
+  /**
+   * Reads `messages` into a local model's cache without writing an answer (one token), so the next request that starts
+   * the same way only processes what is new. Only for a model on this computer: elsewhere it would cost money or quota.
+   */
+  async prefill(messages: LlmMessage[]): Promise<void> {
+    const own = this.settings.get().ownKey
+    if (!own || !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/i.test(own.baseUrl)) return
+    const route = this.route("answer")
+    await route.client.chat.completions.create({ model: route.model, messages, max_tokens: 1, ...reasoningFor(route.model) })
+  }
+
   /** Describe a JPEG screenshot. */
   async vision(base64Jpeg: string, prompt: string, system?: string): Promise<LlmResult> {
     const route = this.route("vision")

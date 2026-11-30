@@ -14,6 +14,8 @@ interface TrayActions {
   openTranscripts: () => void
   /** The panel with the "use your own API key" form. */
   ownKey: () => void
+  /** Opens the QR code that pairs a phone with the live answers view. */
+  phone?: () => void
 }
 
 export function createTray(windows: WindowManager, settings: SettingsStore, actions: TrayActions): Tray {
@@ -35,6 +37,7 @@ export function createTray(windows: WindowManager, settings: SettingsStore, acti
         { label: t("Show / hide all windows"), click: () => windows.toggleAll() },
         { label: t("Live transcript"), click: () => windows.showPanel("transcript") },
         { label: t("Open saved transcripts"), click: () => actions.openTranscripts() },
+        ...(actions.phone ? [{ label: "Show answers on phone (QR)…", click: actions.phone }] : []),
         { type: "separator" },
         { label: t("Open web dashboard"), click: () => actions.openWeb() },
         { label: t("Guide"), click: () => actions.openWeb("guide") },

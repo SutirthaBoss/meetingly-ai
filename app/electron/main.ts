@@ -19,6 +19,9 @@ import { autoAnswerAllowed } from "../shared/types"
 import { SuggestionService } from "./services/suggestions"
 import { PlanService } from "./services/plan"
 import { OwnKeyService } from "./services/ownKey"
+import { OllamaWarmer } from "./services/ollamaWarm"
+import { PhoneServer } from "./services/phoneServer"
+import { WebLookup } from "./services/webLookup"
 import { keychainBox, sealLegacyOwnKey } from "./services/secretBox"
 import { ShortcutManager } from "./shortcuts"
 import { createTray } from "./tray"
@@ -102,7 +105,13 @@ function bootstrap(): void {
     }
   }, 60_000)
   const windows = new WindowManager(path.join(__dirname, "preload.js"))
+  // Wikipedia facts for factual questions (MEETINGLY_WEB=off turns it off).
+  const web =
+    process.env.MEETINGLY_WEB === "off" || process.env.IGPT_SMOKE
+      ? null
+      : new WebLookup(() => settings.get().outputLanguage, (msg) => logger.info("web", msg))
   const chat = new ChatService({
+    research: web ? (q) => web.notes(q) : undefined,
     settings,
     llm,
     session,
@@ -111,6 +120,10 @@ function bootstrap(): void {
     canAutoAnswer: () => autoAnswerAllowed(plan.getState())
   })
   const suggestions = new SuggestionService({ settings, llm, session, chat })
+  // Each finished sentence is read into the local model ahead of time, so answers in a long interview start at once.
+  session.on("transcript", (e: { isFinal: boolean }) => {
+    if (e.isFinal) chat.warmSoon()
+  })
 
   const cloud = new CloudSync({
     settings,
@@ -125,6 +138,20 @@ function bootstrap(): void {
   const plan = new PlanService({ settings })
   const ownKey = new OwnKeyService({ settings, box })
   plan.on("state", (s) => logger.info("plan", `${s.status} ${s.plan ?? ""}`, { answers: s.used?.answers, limit: s.limits?.answers }))
+  // A local Ollama model stays loaded, so answers start at once instead of after a multi-second load.
+  const warmer = new OllamaWarmer(settings, (msg) => logger.info("ollama", msg))
+  // Answers mirrored live to a phone on the same Wi-Fi (MEETINGLY_PHONE_PORT, default 8787; MEETINGLY_PHONE=off disables).
+  const phone =
+    process.env.IGPT_SMOKE || process.env.MEETINGLY_PHONE === "off"
+      ? null
+      : new PhoneServer({
+          chat,
+          session,
+          settings,
+          tokenFile: path.join(userData, "phone-token"),
+          port: Number(process.env.MEETINGLY_PHONE_PORT) || 8787,
+          log: (msg) => logger.info("phone", msg)
+        })
 
   let lastShortcuts = JSON.stringify(settings.get().shortcuts)
   const applySettings = () => {
@@ -160,12 +187,15 @@ function bootstrap(): void {
     // Reconnect to the linked account, if any. Never blocks startup.
     void cloud.start().catch((err) => logger.warn("cloud", "start failed", err))
     if (!process.env.IGPT_SMOKE) plan.start()
+    if (!process.env.IGPT_SMOKE) warmer.start()
+    phone?.start()
     windows.createMain()
     createTray(windows, settings, {
       openWeb: (page) => void cloud.openWeb(page),
       openLogs: () => shell.showItemInFolder(logger.file),
       openTranscripts,
-      ownKey: () => openOwnKeyForm(windows)
+      ownKey: () => openOwnKeyForm(windows),
+      phone: phone ? () => void shell.openExternal(phone.localUrl) : undefined
     })
     shortcuts.register()
     if (!process.env.IGPT_SMOKE) {
@@ -229,6 +259,8 @@ function bootstrap(): void {
   app.on("will-quit", () => {
     logger.info("app", "quitting")
     shortcuts.unregister()
+    phone?.stop()
+    void warmer.stop()
     // Quitting mid-session saves it like Finish: the meeting and its .txt now, the report on the next start
     // (reports.resumeUnfinished). Smoke runs end with a quit and must leave nothing behind.
     if (process.env.IGPT_SMOKE) session.cancel()

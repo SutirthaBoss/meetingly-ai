@@ -87,12 +87,14 @@ export type AnswerLength = "short" | "medium" | "auto"
 
 /** How every answer is laid out, whatever the prompt: readable at a glance while speaking. */
 export const ANSWER_FORMAT =
-  "Lay out every answer to be read at a glance while speaking: first the answer itself as one bold sentence, then 2 to 4 catch points as bullets the user can expand on out loud, each a fragment of 3 to 8 words, not a sentence. No headings."
+  "Answer in 4 short lines at most, key words only, readable in one glance while speaking: first the answer as one bold line (12 words or fewer), " +
+  "then up to 3 bullets of 2 to 6 key words each. No full sentences in bullets, no filler, no headings, no paragraphs, no closing remarks. When the " +
+  "request gives a specific shape (STAR, system design, code), keep it this short and follow that shape."
 
 export const ANSWER_LENGTHS: Record<AnswerLength, { label: string; instruction: string }> = {
   short: {
     label: "Short",
-    instruction: "Stop after the catch points."
+    instruction: "Stop after the bullets."
   },
   medium: {
     label: "Medium",
@@ -362,6 +364,8 @@ export interface Utterance {
   speaker: number | null
   channel?: Channel | null
   timestamp: number
+  /** Already sent to hands-free answering from the live model's text (on-device), before the second pass. */
+  autoHandled?: boolean
 }
 
 export type ChatRole = "user" | "assistant"

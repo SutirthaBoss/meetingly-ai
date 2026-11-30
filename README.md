@@ -1,5 +1,16 @@
 <p align="center"><b>Sponsored by <a href="https://aiprimetech.io">AI Prime Tech</a></b>: an AI API gateway with cheap Claude API and Codex API access. One key for Claude Code, Codex CLI and GPT models.</p>
 
+> **This is a modified fork of [iskandaryv/meetingly-ai](https://github.com/iskandaryv/meetingly-ai)** (Apache-2.0). Changes in this fork:
+>
+> - **Fully local, no sign-in:** answers from a local Ollama model (default `gpt-oss:20b`), kept loaded so answers start at once.
+> - **Phone view:** a LAN web page (port 8787, paired by a secret QR link from the tray menu) streams answers live, with Answer, Ask, Go deeper / Simpler and a Background (CV) box.
+> - **Hands-free answering:** clear questions from the microphone or the call are answered as soon as they end, from the live transcript, without waiting for the second speech pass; echoes on speakers are answered once.
+> - **Whole-interview memory:** every answer sees the full conversation, pre-loaded into the model after each sentence so long interviews stay fast.
+> - **Answer shapes:** short keyword answers (bold line + up to 3 bullets) shaped by question type: STAR for behavioural, HR, system design, code + complexity, technical.
+> - **Facts from Wikipedia:** factual and technical questions get a quick (≤0.9 s) Wikipedia lookup; questions about the user never do.
+>
+> Setup: `cd app && npm install && node node_modules/electron/install.js && npm run fetch:asr`, then in Meetingly's tray menu choose *Use your own API key… → Ollama* and pick a model, and run `npm run dev` (`MEETINGLY_AUTOSTART=listen` starts listening at once). Env switches: `MEETINGLY_PHONE=off`, `MEETINGLY_PHONE_PORT`, `MEETINGLY_WEB=off`.
+
 <div align="center">
 
 <img src="docs/logo.png" width="84" alt="Meetingly logo" />

@@ -171,9 +171,11 @@ export function registerIpc(deps: IpcDeps): void {
     windows.broadcast("session:state", state)
   })
   session.on("transcript", (event) => windows.broadcast("session:transcript", event))
+  // On-device: answer from the live model's text the moment the other side stops, without waiting for the second pass.
+  session.on("early-utterance", (utterance) => void chat.autoAnswer(utterance))
   session.on("utterance", (utterance) => {
     windows.broadcast("session:utterance", utterance)
-    void chat.autoAnswer(utterance)
+    if (!utterance.autoHandled) void chat.autoAnswer(utterance)
     suggestions.onUtterance()
   })
   suggestions.on("state", (state) => windows.broadcast("suggestions:state", state))

@@ -31,6 +31,7 @@ const parentPort = (process as unknown as { parentPort: Electron.ParentPort }).p
 
 const BLOCK_SAMPLES = 2560 // 160 ms per model call
 const END_AFTER_SENTENCE_MS = 700 // a finished sentence (. ? !) followed by this much quiet ends an utterance
+const END_AFTER_QUESTION_MS = 400 // a question (? ？) ends sooner: hands-free answers start that much earlier
 const END_SILENCE_MS = 1500 // any text followed by this much quiet ends it too (mid-sentence pauses survive)
 const MAX_UTTERANCE_MS = 30000
 const PARTIAL_EVERY_MS = 150
@@ -318,7 +319,8 @@ class Segmenter {
     if (!this.text) return
     const quietFor = this.audioMs - this.lastChangeMs
     const sentenceDone = /[.?!。？！]["')\]]?$/.test(this.text)
-    if (quietFor >= END_SILENCE_MS || (sentenceDone && quietFor >= END_AFTER_SENTENCE_MS)) this.endUtterance(true)
+    const questionDone = /[?？]["')\]]?$/.test(this.text)
+    if (quietFor >= END_SILENCE_MS || (sentenceDone && quietFor >= END_AFTER_SENTENCE_MS) || (questionDone && quietFor >= END_AFTER_QUESTION_MS)) this.endUtterance(true)
     else if (this.audioMs - this.utteranceStartMs >= MAX_UTTERANCE_MS) this.endUtterance(false)
   }
 

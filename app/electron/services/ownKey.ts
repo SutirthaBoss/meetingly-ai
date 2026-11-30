@@ -25,10 +25,10 @@ export function hostOf(url: string): string {
   }
 }
 
-/** gpt-5.x and o-series models think before answering; low effort keeps answers fast. Other models reject the field. */
+/** gpt-5.x, o-series and gpt-oss models think before answering; low effort keeps answers fast. Other models reject the field. */
 export function reasoningFor(model: string): { reasoning_effort?: "low" } {
   const name = model.split("/").pop() ?? model
-  return /^(gpt-5|o[1-9])/i.test(name) ? { reasoning_effort: "low" } : {}
+  return /^(gpt-5|o[1-9]|gpt-oss)/i.test(name) ? { reasoning_effort: "low" } : {}
 }
 
 /** A provider error in words a person can act on. Marked so the relay's wording is never applied to it. */
