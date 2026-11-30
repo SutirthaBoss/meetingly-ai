@@ -20,6 +20,8 @@ export function searchQuery(question: string): string {
       /^(can you |could you |would you |please )?(tell me (about|what)|tell me|explain( to me)?|describe|define|what('s| is| are| was| were| does)|who (is|was|are|were|founded|invented|created)|when (is|was|did)|where (is|was)|how (does|do|did|is|are|would you|can you|could you)|why (does|do|is|are)|walk me through|give me|talk about)\s+/i,
       ""
     )
+    // "How does a motor work" is about the motor, not "motor works".
+    .replace(/\s+(work|works|working|function|functions|mean|means)\s*$/i, "")
     .replace(/\b(the|a|an)\b/gi, " ")
     .replace(/\s+/g, " ")
     .trim()

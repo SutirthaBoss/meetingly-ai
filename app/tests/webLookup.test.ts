@@ -6,6 +6,8 @@ describe("web lookup", () => {
     expect(searchQuery("What is the CAP theorem?")).toBe("CAP theorem")
     expect(searchQuery("So, how does Kafka guarantee ordering?")).toBe("Kafka guarantee ordering")
     expect(searchQuery("Who founded Nvidia?")).toBe("Nvidia")
+    expect(searchQuery("How does a motor work?")).toBe("motor")
+    expect(searchQuery("How does Kafka consumer rebalancing work?")).toBe("Kafka consumer rebalancing")
   })
   it("never looks up questions about the user", async () => {
     expect(isPersonal("Tell me about yourself")).toBe(true)
